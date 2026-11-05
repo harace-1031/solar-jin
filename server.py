@@ -569,10 +569,15 @@ def grid_detail(address,pnu):
              '광주시':'광주광역시','대전시':'대전광역시','울산시':'울산광역시','세종시':'세종특별자치시',
              '강원도':'강원특별자치도','전라북도':'전북특별자치도','제주도':'제주특별자치도'}
     tokens=[aliases.get(t,t) for t in tokens]
+    address_name_mappings=[]
     def choose(items,key,optional=False):
         values=[str(item.get(key,'')) for item in items]
         match=[v for v in values if v in tokens]
         if len(match)==1:return match[0]
+        # Verified rename only: never fuzzy-match another municipality.
+        if key=='ADDR_LIDONG' and {'경상북도','고령군','대가야읍'}.issubset(tokens) and pnu.startswith('47830253') and '고령읍' in values:
+            address_name_mappings.append({'currentName':'대가야읍','sourceName':'고령읍','scope':'경상북도 고령군','reason':'동일 읍의 명칭 변경 · 한전 등록 명칭 사용','sourceUrl':'https://council.goryeong.go.kr/record/recordView.do?key=7efcac81e933a445a514f0f57c112d3c0394d7dc9e8ab071ac6c61ff978af1b94b76f8011da14fac'})
+            return '고령읍'
         if '-기타지역' in values:return '-기타지역'
         if optional and (not values or values==['']):return ''
         raise ValueError('한전 주소 목록에 정확한 행정구역이 없습니다. 한전 원문에서 확인하세요.')
@@ -643,7 +648,7 @@ def grid_detail(address,pnu):
                      'line':row.get('DL_NM',''),'substationCode':row.get('SUBST_CD',''),
                      'lineCode':row.get('DL_CD',''),'levels':levels})
     return {'status':'ok' if rows else 'not_found','rows':rows,'sourceUrl':GRID_PAGE,'queriedAt':now(),
-            'address':address,'queryAddress':req,'substituted':bool(substitution),'substitution':({**substitution,**nearest_meta,'matchedAddress':address.rsplit(' ',1)[0]+' '+substitution['lot']} if substitution else None),'message':'특고압(22.9kV) 기준 참고자료. 송전망 여유·최종 접속 검토는 별도입니다.'}
+            'address':address,'queryAddress':req,'addressNameMappings':address_name_mappings,'substituted':bool(substitution),'substitution':({**substitution,**nearest_meta,'matchedAddress':address.rsplit(' ',1)[0]+' '+substitution['lot']} if substitution else None),'message':'특고압(22.9kV) 기준 참고자료. 송전망 여유·최종 접속 검토는 별도입니다.'}
 
 class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
