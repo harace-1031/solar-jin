@@ -4,6 +4,7 @@ function combinedParcelIds(parcels){return [...new Set(parcels.map(p=>p.pnu))].s
 function combinedLayoutKey(parcels){return layoutSignature(combinedParcelIds(parcels).join(','))}
 function currentCombinedLayout(parcels){return combinedLayout?.key===combinedLayoutKey(parcels)?combinedLayout:null}
 function scheduleSatelliteLayouts(parcels){
+  startManualPnuResolution(parcels);
   const ids=combinedParcelIds(parcels),key=combinedLayoutKey(parcels);
   if(![state.moduleLength,state.moduleWidth,state.module].every(v=>Number.isFinite(+v)&&+v>0)){combinedJobKey=null;combinedLayout={status:'error',key,message:'모듈 규격과 출력을 0보다 큰 숫자로 입력하세요.'};return}
   if(!parcels.length||parcels.some(p=>!/^\d{19}$/.test(p.pnu||''))){combinedJobKey=null;combinedLayout={status:'waiting',key};return}
@@ -17,7 +18,7 @@ function renderSatelliteLayouts(parcels){
   const groups=parcels.length?[{pnu:'combined',address:parcels.length>1?'전체 '+parcels.length+'필지 통합 배치':parcels[0].address}]:[];
   const content=groups.map(p=>{
     const l=currentCombinedLayout(parcels);
-    if(l?.status==='waiting')return '<div class="check warn"><strong>전체 필지 조회 대기</strong>추가한 모든 필지의 지번 조회를 완료하면 하나의 통합 부지로 배치합니다.</div>';
+    if(l?.status==='waiting')return manualPnuWaitingHtml(parcels);
     if(!l||l.status==='loading')return `<div class="check"><strong>${esc(p.address)} · 위성사진 배치 작성 중</strong>전체 필지 경계를 합쳐 공통 경계를 제거한 뒤 외곽 ${fmt(+(state.boundarySetback??2),1)}m 여유와 태양 고도 25°·부지 경사에 따른 행 간격을 계산하고 있습니다.</div>`;
     if(l.status!=='ok')return `<div class="check warn"><strong>${esc(p.address)} · 위성사진 배치 확인 필요</strong>${esc(l.message)} <button type="button" data-layout-retry="${esc(p.pnu)}">다시 그리기</button></div>`;
     const n=Math.min(l.count,remain);remain-=n;
